@@ -3,3 +3,5 @@ install/
 log/
 .pio/
 .vscode/
+__pycache__/
+*.py[cod]
