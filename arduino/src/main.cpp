@@ -14,6 +14,25 @@ static const uint8_t NUM_JOINTS = 3;
 static const uint8_t JOINT_PINS[NUM_JOINTS] = {14, 12, 13};
 static const uint8_t GRIPPER_PIN = 27;
 
+// --- Acoplamiento hombro <-> codo (biela) ---------------------------------
+// Los servos del hombro (índice 1) y del codo (índice 2) están unidos por una
+// biela, así que el ángulo del servo del codo no es el ángulo lógico del codo.
+// Esta constante traduce cada comando a su ángulo de servo:
+//
+//     servo_codo = ángulo_lógico_del_codo + ELBOW_COUPLING × ángulo_del_hombro
+//
+// Así "codo 90" significa siempre 90° entre antebrazo y brazo, sin importar
+// dónde esté el hombro.
+//
+// Cómo medirla en el brazo (codo fijo en 90, mover el hombro de 0 a 45):
+//     el antebrazo se queda nivelado, no gira   -> +1
+//     el antebrazo gira junto con el hombro     ->  0 (sin acoplamiento)
+//     el antebrazo gira en sentido opuesto      -> -1
+static const uint8_t SHOULDER_IDX = 1;
+static const uint8_t ELBOW_IDX = 2;
+static const float ELBOW_COUPLING = 0.0f;
+// --------------------------------------------------------------------------
+
 static const int JOINT_MIN_DEG = 0;
 static const int JOINT_MAX_DEG = 180;
 static const int HOME_DEG = 90;         // posición de todas las articulaciones al encender
@@ -64,8 +83,15 @@ static void handleJoints(char *payload) {
     return;
   }
 
+  // Traduce a ángulos de servo: aplica el acoplamiento del codo y limita
+  // al rango seguro (0..180) SIEMPRE al final.
+  const float shoulder = angles[SHOULDER_IDX];
   for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
-    jointServos[i].write(clampDeg(angles[i]));
+    float logical = angles[i];
+    if (i == ELBOW_IDX) {
+      logical += ELBOW_COUPLING * shoulder;
+    }
+    jointServos[i].write(clampDeg(logical));
   }
   Serial.print("OK J");
   for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
