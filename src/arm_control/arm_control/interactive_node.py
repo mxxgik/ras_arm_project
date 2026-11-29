@@ -17,6 +17,16 @@ MAX_ANGLE = 180.0
 # apagarlo, y se asume que el brazo arranca (y queda) en esta posición.
 INITIAL_POSE = [0.0, 0.0, 90.0]  # base, hombro, codo
 
+JOINT_LABELS = ['la base', 'el hombro', 'el codo']  # orden = índice de articulación
+
+# Nota al mover una articulación acoplada por la biela (hombro <-> codo): la
+# traducción a ángulos de servo ocurre en el firmware (ELBOW_COUPLING), así que
+# aquí siempre se manda el ángulo lógico completo de todas las articulaciones.
+BIELA_NOTES = {
+    1: ' - la biela hace que el servo del codo se recalcule en el firmware',
+    2: ' - ángulo lógico; el firmware lo aplica compensado por el hombro',
+}
+
 
 class InteractiveNode(Node):
     """Lee comandos de la terminal y los publica en los tópicos del brazo."""
@@ -66,6 +76,10 @@ class InteractiveNode(Node):
     def set_joint_angles(self, angles: list) -> None:
         self._joint_angles = list(angles)
 
+    def set_joint_angle(self, index: int, angle: float) -> None:
+        """Fija una sola articulación; las demás conservan su ángulo lógico."""
+        self._joint_angles[index] = float(angle)
+
     def go_initial_pose(self) -> None:
         """Repone las articulaciones y la garra a la posición inicial (opción 4)."""
         if len(INITIAL_POSE) != self._num_joints:
@@ -78,37 +92,37 @@ class InteractiveNode(Node):
         self.publish_gripper('close')
 
 
-def _read_joint_angles(node: InteractiveNode) -> list:
-    """Pide un ángulo por articulación; devuelve None si la entrada no es válida."""
+def _read_single_angle(node: InteractiveNode, index: int) -> float:
+    """Pide el ángulo de una sola articulación; None si la entrada no es válida."""
     raw = input(
-        f'  ingresa {node.num_joints} ángulos en grados '
-        f'({MIN_ANGLE:.0f}-{MAX_ANGLE:.0f}), separados por espacios: ')
-    parts = raw.split()
-    if len(parts) != node.num_joints:
-        print(f'  se esperaban {node.num_joints} valores, llegaron {len(parts)}')
-        return None
+        f'  ángulo para {JOINT_LABELS[index]} '
+        f'({MIN_ANGLE:.0f}-{MAX_ANGLE:.0f}°): ')
     try:
-        angles = [float(part) for part in parts]
+        angle = float(raw.strip())
     except ValueError:
         print('  hay un número no válido en la entrada')
         return None
-    for angle in angles:
-        if not MIN_ANGLE <= angle <= MAX_ANGLE:
-            print(f'  ángulo {angle:g} fuera de {MIN_ANGLE:.0f}-{MAX_ANGLE:.0f}')
-            return None
-    return angles
+    if not MIN_ANGLE <= angle <= MAX_ANGLE:
+        print(f'  ángulo {angle:g} fuera de {MIN_ANGLE:.0f}-{MAX_ANGLE:.0f}')
+        return None
+    return angle
+
+
+def _format_joints(node: InteractiveNode) -> str:
+    return ' '.join(f'{angle:g}' for angle in node.joint_angles)
 
 
 def _print_menu(node: InteractiveNode) -> None:
-    angles = ' '.join(f'{angle:.0f}' for angle in node.joint_angles)
     gripper = {'open': 'abierta', 'close': 'cerrada'}.get(
         node.gripper_state, node.gripper_state)
     print('\n=== Control del Brazo Robótico ===')
-    print(f'  articulaciones: [{angles}]   garra: {gripper}')
-    print('  [1] fijar ángulos de las articulaciones')
-    print('  [2] abrir garra')
-    print('  [3] cerrar garra')
+    print(f'  articulaciones: [{_format_joints(node)}]   garra: {gripper}')
+    print('  [1] mover base')
+    print('  [2] mover hombro')
+    print('  [3] mover codo')
     print('  [4] posición inicial (reposo)')
+    print('  [5] abrir garra')
+    print('  [6] cerrar garra')
     print('  [q] salir')
 
 
@@ -123,28 +137,30 @@ def _menu_loop(node: InteractiveNode) -> None:
         if not rclpy.ok():
             return
 
-        if choice == '1':
-            angles = _read_joint_angles(node)
-            if angles is None:
-                continue
-            node.set_joint_angles(angles)
-            node.publish_joints()
-            print('  publicado joint_cmd')
-        elif choice == '2':
-            node.publish_gripper('open')
-            print("  publicado gripper_cmd: 'open'")
-        elif choice == '3':
-            node.publish_gripper('close')
-            print("  publicado gripper_cmd: 'close'")
-        elif choice in ('q', 'quit', 'exit'):
-            return
-        elif choice == '4':
-            node.go_initial_pose()
-            angles = ' '.join(f'{angle:g}' for angle in node.joint_angles)
-            print(f'  publicado joint_cmd [{angles}] + gripper_cmd '
-                  "'close': posición inicial")
-        else:
-            print('  opción desconocida')
+        match choice:
+            case '1' | '2' | '3':
+                index = int(choice) - 1
+                angle = _read_single_angle(node, index)
+                if angle is None:
+                    continue
+                node.set_joint_angle(index, angle)
+                node.publish_joints()
+                note = BIELA_NOTES.get(index, '')
+                print(f'  publicado joint_cmd [{_format_joints(node)}]{note}')
+            case '4':
+                node.go_initial_pose()
+                print(f'  publicado joint_cmd [{_format_joints(node)}] + '
+                      "gripper_cmd 'close': posición inicial")
+            case '5':
+                node.publish_gripper('open')
+                print("  publicado gripper_cmd: 'open'")
+            case '6':
+                node.publish_gripper('close')
+                print("  publicado gripper_cmd: 'close'")
+            case 'q' | 'quit' | 'exit':
+                return
+            case _:
+                print('  opción desconocida')
 
         rclpy.spin_once(node, timeout_sec=0.0)
 
