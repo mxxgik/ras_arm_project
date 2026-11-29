@@ -35,7 +35,9 @@ static const float ELBOW_COUPLING = 0.0f;
 
 static const int JOINT_MIN_DEG = 0;
 static const int JOINT_MAX_DEG = 180;
-static const int HOME_DEG = 90;         // posición de todas las articulaciones al encender
+// Posición de reposo al encender, idéntica a INITIAL_POSE en el lado ROS
+// (base, hombro, codo): el brazo arranca exactamente en la posición inicial.
+static const float HOME_DEG[NUM_JOINTS] = {0.0f, 0.0f, 90.0f};
 // La geometría de la garra invierte los comandos: 'open' mueve el servo a 90 y
 // 'close' a 0, quedando la garra realmente abierta/cerrada como corresponde.
 static const int GRIPPER_OPEN_DEG = 90;  // garra totalmente abierta
@@ -63,6 +65,20 @@ static int clampDeg(float deg) {
   return static_cast<int>(lroundf(deg));
 }
 
+// Escribe ángulos lógicos en los servos: aplica el acoplamiento del codo y
+// limita al rango seguro (0..180) SIEMPRE al final. Es el único punto que
+// mueve las articulaciones, así el arranque y los comandos coinciden siempre.
+static void writeJoints(const float angles[NUM_JOINTS]) {
+  const float shoulder = angles[SHOULDER_IDX];
+  for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
+    float logical = angles[i];
+    if (i == ELBOW_IDX) {
+      logical += ELBOW_COUPLING * shoulder;
+    }
+    jointServos[i].write(clampDeg(logical));
+  }
+}
+
 // "J <grados> <grados> ...": primero se analizan todos los ángulos y solo se
 // aplican si la cantidad coincide con NUM_JOINTS, para que un comando
 // malformado nunca mueva el brazo a medias.
@@ -83,16 +99,8 @@ static void handleJoints(char *payload) {
     return;
   }
 
-  // Traduce a ángulos de servo: aplica el acoplamiento del codo y limita
-  // al rango seguro (0..180) SIEMPRE al final.
-  const float shoulder = angles[SHOULDER_IDX];
-  for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
-    float logical = angles[i];
-    if (i == ELBOW_IDX) {
-      logical += ELBOW_COUPLING * shoulder;
-    }
-    jointServos[i].write(clampDeg(logical));
-  }
+  // Mueve los servos por el camino común (acoplamiento + límites al final)
+  writeJoints(angles);
   Serial.print("OK J");
   for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
     Serial.printf(" %.0f", angles[i]);
@@ -141,12 +149,13 @@ void setup() {
   ESP32PWM::allocateTimer(2);
   ESP32PWM::allocateTimer(3);
 
-  // Adjunta cada servo a su pin y lo deja en la posición de reposo
+  // Adjunta cada servo a su pin y deja el brazo en la posición de reposo,
+  // usando el mismo camino de traducción que cualquier comando
   for (uint8_t i = 0; i < NUM_JOINTS; ++i) {
     jointServos[i].setPeriodHertz(50);
     jointServos[i].attach(JOINT_PINS[i], 500, 2400);
-    jointServos[i].write(HOME_DEG);
   }
+  writeJoints(HOME_DEG);
 
   gripperServo.setPeriodHertz(50);
   gripperServo.attach(GRIPPER_PIN, 500, 2400);
