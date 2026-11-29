@@ -17,8 +17,10 @@ static const uint8_t GRIPPER_PIN = 27;
 static const int JOINT_MIN_DEG = 0;
 static const int JOINT_MAX_DEG = 180;
 static const int HOME_DEG = 90;         // posición de todas las articulaciones al encender
-static const int GRIPPER_OPEN_DEG = 0;   // garra totalmente abierta
-static const int GRIPPER_CLOSE_DEG = 90; // garra totalmente cerrada
+// La geometría de la garra invierte los comandos: 'open' mueve el servo a 90 y
+// 'close' a 0, quedando la garra realmente abierta/cerrada como corresponde.
+static const int GRIPPER_OPEN_DEG = 90;  // garra totalmente abierta
+static const int GRIPPER_CLOSE_DEG = 0;  // garra totalmente cerrada
 
 static const uint32_t SERIAL_BAUD = 115200;
 static const size_t LINE_BUF_SIZE = 64;
