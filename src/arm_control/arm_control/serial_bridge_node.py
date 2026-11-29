@@ -53,8 +53,8 @@ class SerialBridgeNode(Node):
             return
         if serial is None:
             self.get_logger().error(
-                'pyserial is not installed - '
-                'run: sudo apt install python3-serial')
+                'pyserial no está instalado - '
+                'ejecuta: sudo apt install python3-serial')
             return
         try:
             self._serial = serial.Serial(
@@ -64,8 +64,8 @@ class SerialBridgeNode(Node):
         except Exception as exc:  # serial.SerialException y errores del SO
             self._serial = None
             self.get_logger().warning(
-                f'cannot open {self._port}: {exc} '
-                f'- retrying every {RETRY_PERIOD:.0f} s',
+                f'no se puede abrir {self._port}: {exc} '
+                f'- reintentando cada {RETRY_PERIOD:.0f} s',
                 throttle_duration_sec=5.0)
             self._start_retry_timer()
             return
@@ -74,7 +74,7 @@ class SerialBridgeNode(Node):
             self._retry_timer.cancel()
             self._retry_timer = None
         self.get_logger().info(
-            f'serial link open on {self._port} @ {self._baud_rate} baud')
+            f'enlace serial abierto en {self._port} @ {self._baud_rate} baudios')
 
     def _start_retry_timer(self) -> None:
         if self._retry_timer is None:
@@ -84,7 +84,7 @@ class SerialBridgeNode(Node):
     def _send(self, line: str) -> bool:
         if self._serial is None:
             self.get_logger().warning(
-                'serial link down - command dropped',
+                'enlace serial caído - comando descartado',
                 throttle_duration_sec=5.0)
             return False
         try:
@@ -92,7 +92,7 @@ class SerialBridgeNode(Node):
             return True
         except Exception as exc:
             self.get_logger().error(
-                f'serial write failed: {exc} - reconnecting')
+                f'falló la escritura serial: {exc} - reconectando')
             try:
                 self._serial.close()
             except Exception:
@@ -107,8 +107,8 @@ class SerialBridgeNode(Node):
     def _on_joint_cmd(self, msg: Float32MultiArray) -> None:
         if len(msg.data) != self._joint_count:
             self.get_logger().warning(
-                f'joint_cmd carries {len(msg.data)} values, '
-                f'expected {self._joint_count}')
+                f'joint_cmd trae {len(msg.data)} valores, '
+                f'se esperaban {self._joint_count}')
         angles = ' '.join(f'{float(angle):.1f}' for angle in msg.data)
         if self._send(f'J {angles}\n'):
             self.get_logger().info(f'-> J {angles}')
@@ -117,8 +117,8 @@ class SerialBridgeNode(Node):
         state = msg.data.strip().lower()
         if state not in ('open', 'close'):
             self.get_logger().warning(
-                f"ignoring gripper_cmd '{msg.data}' "
-                "(expected 'open' or 'close')")
+                f"se ignora gripper_cmd '{msg.data}' "
+                "(se espera 'open' o 'close')")
             return
         if self._send(f'G {state}\n'):
             self.get_logger().info(f'-> G {state}')
