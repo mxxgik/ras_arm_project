@@ -19,14 +19,6 @@ INITIAL_POSE = [0.0, 0.0, 90.0]  # base, hombro, codo
 
 JOINT_LABELS = ['la base', 'el hombro', 'el codo']  # orden = índice de articulación
 
-# Nota al mover una articulación acoplada por la biela (hombro <-> codo): la
-# traducción a ángulos de servo ocurre en el firmware (ELBOW_COUPLING), así que
-# aquí siempre se manda el ángulo lógico completo de todas las articulaciones.
-BIELA_NOTES = {
-    1: ' - la biela hace que el servo del codo se recalcule en el firmware',
-    2: ' - ángulo lógico; el firmware lo aplica compensado por el hombro',
-}
-
 
 class InteractiveNode(Node):
     """Lee comandos de la terminal y los publica en los tópicos del brazo."""
@@ -145,8 +137,7 @@ def _menu_loop(node: InteractiveNode) -> None:
                     continue
                 node.set_joint_angle(index, angle)
                 node.publish_joints()
-                note = BIELA_NOTES.get(index, '')
-                print(f'  publicado joint_cmd [{_format_joints(node)}]{note}')
+                print(f'  publicado joint_cmd [{_format_joints(node)}]')
             case '4':
                 node.go_initial_pose()
                 print(f'  publicado joint_cmd [{_format_joints(node)}] + '
