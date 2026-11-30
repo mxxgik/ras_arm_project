@@ -10,12 +10,11 @@ Sistema de control para un brazo robótico de **3 grados de libertad (base, homb
 
 ---
 
-## Vista del Robot y Video Demostrativo
+## Video Demostrativo
 
-<!-- Reemplaza la ruta o URL con una foto o GIF real del brazo robótico -->
-![Foto o GIF del Brazo Robótico](docs/robot_preview.gif)
+[![Video Demostrativo - Brazo Robótico RAS](https://img.youtube.com/vi/wsYeUcr0rmQ/hqdefault.jpg)](https://youtu.be/wsYeUcr0rmQ)
 
-* **Video demostrativo:** [Ver demostración del brazo en funcionamiento](#) *(Reemplazar con el enlace al video de la demo)*
+* **Enlace directo a YouTube:** [https://youtu.be/wsYeUcr0rmQ](https://youtu.be/wsYeUcr0rmQ)
 
 ---
 
@@ -26,6 +25,8 @@ ras_arm_project/
 ├── arduino/                        # Proyecto PlatformIO para la ESP32
 │   ├── platformio.ini              # Configuración de placa (esp32dev) y librería ESP32Servo
 │   └── src/main.cpp                # Firmware: parser serial ASCII y control PWM de servos
+├── media/
+│   └── wiring_diagram.png          # Diagrama de conexiones eléctricas del sistema
 └── src/
     └── arm_control/                # Paquete ROS 2 (ament_python)
         ├── arm_control/
@@ -54,7 +55,7 @@ ras_arm_project/
 * **Actuadores:** 4 servomotores estándar de `0°` a `180°` (`50 Hz`, pulso de `500–2400 µs`):
   * 3x servos para articulaciones (**Base**, **Hombro**, **Codo**).
   * 1x servo para el efector final (**Garra**).
-* **Alimentación de potencia:** Fuente externa de **5V – 6V DC** (mínimo **2A – 3A** recomendados).
+* **Alimentación de potencia:** Fuente externa / portapilas con etapa de regulación a **5V DC** (p. ej. regulador `L7805` con capacitores de filtrado en protoboard).
 * **Comunicación:** Cable USB de datos entre el computador (host ROS 2) y la ESP32.
 
 ### Tabla de Pines (Pinout)
@@ -65,35 +66,14 @@ ras_arm_project/
 | **Hombro** (Señal PWM) | `GPIO 12` | `0°` | `0°` – `180°` |
 | **Codo** (Señal PWM) | `GPIO 13` | `90°` | `0°` – `180°` *(compensado por `ELBOW_COUPLING`)* |
 | **Garra** (Señal PWM) | `GPIO 27` | `0°` (`close`) | `0°` (cerrada) / `90°` (abierta) |
-| **Alimentación Servos (`VCC`)** | — | — | Positivo (`+5V/+6V`) de la fuente externa |
+| **Alimentación Servos (`VCC`)** | — | — | Línea regulada `+5V` de la etapa de potencia |
 | **Tierra Común (`GND`)** | `GND` | — | **Unir `GND` de la ESP32 con `GND` de la fuente externa** |
 
 ### Diagrama de Cableado
 
-```text
-+-----------------------+              +----------------------------+
-|   Fuente Externa      |              |         ESP32 DevKit       |
-|     5V - 6V DC        |              |                            |
-|                       |              |                   GPIO 14  |---> [PWM] Servo Base
-|                   (+) |----+-------->| (No conectar a 3V3)        |
-|                       |    |         |                   GPIO 12  |---> [PWM] Servo Hombro
-|                   (-) |--+ |         |                            |
-+-----------------------+  | |         |                   GPIO 13  |---> [PWM] Servo Codo
-                           | |         |                            |
-                           | |         |                   GPIO 27  |---> [PWM] Servo Garra
-                           | |         |                            |
-                           +-|-------->| GND (Tierra Común)         |
-                           | |         +----------------------------+
-                           | |                       ^
-                           | +---> [VCC] (x4 Servos) | USB (115200 baud)
-                           +-----> [GND] (x4 Servos) v
-                                       +----------------------------+
-                                       |     PC con ROS 2           |
-                                       |     (/dev/ttyUSB0)         |
-                                       +----------------------------+
-```
+![Diagrama de Cableado](media/wiring_diagram.png)
 
-> **Importante:** Si alimentas los servos con una fuente externa, es **obligatorio** puentear el `GND` de la fuente externa con un pin `GND` de la ESP32. Sin tierra común, los servos no tendrán referencia para leer la señal PWM y no se moverán.
+> **Importante:** Al alimentar los servos con una fuente externa, es **obligatorio** compartir la tierra común (`GND`) entre la etapa de potencia en protoboard y el pin `GND` de la ESP32 para que los servomotores tengan referencia de la señal PWM.
 
 ---
 
