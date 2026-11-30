@@ -93,7 +93,7 @@ ras_arm_project/
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <URL_DEL_REPOSITORIO> ras_arm_project
+git clone https://github.com/mxxgik/ras_arm_project.git ras_arm_project
 cd ras_arm_project
 ```
 
