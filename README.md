@@ -26,7 +26,8 @@ ras_arm_project/
 │   ├── platformio.ini              # Configuración de placa (esp32dev) y librería ESP32Servo
 │   └── src/main.cpp                # Firmware: parser serial ASCII y control PWM de servos
 ├── media/
-│   └── wiring_diagram.png          # Diagrama de conexiones eléctricas del sistema
+│   └── wiring_diagram.png                         # Diagrama de conexiones eléctricas del sistema
+│   └── Video demo proyecto RAS - PUJ 2026.mp4     # Video demostracion de funcionalidades
 └── src/
     └── arm_control/                # Paquete ROS 2 (ament_python)
         ├── arm_control/
